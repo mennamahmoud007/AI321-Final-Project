@@ -1,6 +1,9 @@
 import os
 import pandas as pd
 import numpy as np
+import tensorflow as tf
+from tensorflow.keras.applications import MobileNetV2
+from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 
 CLASS_NAMES = ["T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
                "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"]
@@ -60,6 +63,45 @@ def dataset_summary(X_train, y_train, X_val, y_val, X_test, y_test):
     print("Train size:", len(X_train), "- per class:", np.bincount(y_train))
     print("Validation size:", len(X_val), "- per class:", np.bincount(y_val))
     print("Test size:", len(X_test), "- per class:", np.bincount(y_test))
+#person 2
+def prepare_images(X): #already scaled to 0 to 1
+    X = np.repeat(X[..., np.newaxis], 3, axis=-1)
+    X = tf.image.resize(X, (224, 224))
+    X = (X * 2.0) - 1.0
+    return X
+
+def get_features(X, base_model, batch_size=32):
+    features_list = []
+
+    for i in range(0, len(X), batch_size):
+        batch = X[i:i + batch_size]
+        batch = prepare_images(batch)
+        batch_features = base_model.predict(batch, verbose=0)
+        batch_features = tf.reduce_mean( batch_features,axis=(1, 2))
+        features_list.append(batch_features)
+    return np.concatenate(features_list, axis=0).astype(np.float32)
+
+def  extract_features(X_train, X_val, X_test):
+    base_model = MobileNetV2(
+        weights="imagenet",
+        include_top=False,
+        input_shape=(224, 224, 3)
+    )
+    base_model.trainable = False
+    
+    X_train_features = get_features(X_train, base_model)
+    X_val_features = get_features(X_val, base_model)
+    X_test_features = get_features(X_test, base_model)
+    return X_train_features, X_val_features, X_test_features
+
+def feature_scaling(X_train, X_val, X_test):
+    mean = np.mean(X_train, axis=0)
+    std = np.std(X_train, axis=0)
+    std[std == 0] = 1
+    X_train_scaled = ((X_train - mean) / std).astype(np.float32)
+    X_val_scaled = ((X_val - mean) / std).astype(np.float32)
+    X_test_scaled = ((X_test - mean) / std).astype(np.float32)
+    return X_train_scaled, X_val_scaled, X_test_scaled
 
 
 
