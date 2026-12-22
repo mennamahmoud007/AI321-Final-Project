@@ -41,19 +41,19 @@ def clean_data(X, y):
 
 def preprocess_data(X, y):
     # scale pixel from 0 to 1
-    X_scaled = (X / 255.0).astype(np.float32)
+    X_scaled = (X / 255.0).astype(np.float32) 
     # one-hot encode labels
     Y_onehot = np.zeros((len(y), NUM_CLASSES), dtype=np.float32)
     Y_onehot[np.arange(len(y)), y] = 1.0
-    return X_scaled, Y_onehot
+    return X_scaled, y,Y_onehot
 
-def split_data(X, y, train_frac=0.70, val_frac=0.15, seed=SEED):
+def split_data(X, y, Y_onehot,  train_frac=0.70, val_frac=0.15, seed=SEED):
     rng = np.random.RandomState(seed)
     order = rng.permutation(len(X))          
-    X, y = X[order], y[order]
+    X, y, Y_onehot = X[order], y[order], Y_onehot[order]
     a = int(train_frac * len(X))
     b = int((train_frac + val_frac) * len(X))
-    return X[:a], y[:a], X[a:b], y[a:b], X[b:], y[b:]
+    return X[:a], y[:a], Y_onehot[:a], X[a:b], y[a:b], Y_onehot[a:b], X[b:], y[b:], Y_onehot[b:]
 
 def dataset_summary(X_train, y_train, X_val, y_val, X_test, y_test):
     total = len(X_train) + len(X_val) + len(X_test)
@@ -63,6 +63,7 @@ def dataset_summary(X_train, y_train, X_val, y_val, X_test, y_test):
     print("Train size:", len(X_train), "- per class:", np.bincount(y_train))
     print("Validation size:", len(X_val), "- per class:", np.bincount(y_val))
     print("Test size:", len(X_test), "- per class:", np.bincount(y_test))
+    
 #person 2
 def prepare_images(X): #already scaled to 0 to 1
     X = np.repeat(X[..., np.newaxis], 3, axis=-1)
@@ -76,8 +77,8 @@ def get_features(X, base_model, batch_size=32):
     for i in range(0, len(X), batch_size):
         batch = X[i:i + batch_size]
         batch = prepare_images(batch)
-        batch_features = base_model.predict(batch, verbose=0)
-        batch_features = tf.reduce_mean( batch_features,axis=(1, 2))
+        batch_features = base_model.predict(batch, verbose=0) #(32, 7, 7, 1280)
+        batch_features = tf.reduce_mean( batch_features,axis=(1, 2)) #(32, 1280)
         features_list.append(batch_features)
     return np.concatenate(features_list, axis=0).astype(np.float32)
 
