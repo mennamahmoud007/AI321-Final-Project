@@ -230,6 +230,44 @@ def update_params(params, grads, learning_rate):
         params["b" + str(l)] -= learning_rate * grads["db" + str(l)]
     return params
 
+def train(X_train, y_train,Y_train_onehot, X_val, y_val, Y_val_onehot, params, activation, epochs=20, batch_size=64 ,learning_rate=0.01):
+    history = {"train_loss": [], "val_loss": [] , "train_acc": [], "val_acc": []}
+    m = X_train.shape[0]
+
+    for epoch in range(epochs):
+        indices = np.random.permutation(m) #shuffle for best training
+
+        for start in range(0, m, batch_size):
+            end = min(start + batch_size, m)
+            batch_indices = indices[start:end]
+            X_batch, Y_batch = X_train[batch_indices], Y_train_onehot[batch_indices]
+            
+            probs, cache = forward(X_batch, params, activation)
+            grads = backward(Y_batch, params, cache, activation)
+            params = update_params(params, grads, learning_rate)
+
+        train_probs, _ = forward(X_train, params, activation)
+        train_loss= compute_loss(train_probs, Y_train_onehot)
+        train_acc = np.mean(np.argmax(train_probs, axis=1) == y_train)
+
+        val_probs, _ = forward(X_val, params, activation)
+        val_loss = compute_loss(val_probs, Y_val_onehot)
+        val_acc = np.mean(np.argmax(val_probs, axis=1) == y_val)
+
+        history["train_loss"].append(train_loss)
+        history["val_loss"].append(val_loss)
+        history["train_acc"].append(train_acc)
+        history["val_acc"].append(val_acc)
+        print(f"Epoch {epoch + 1}/{epochs} - Train Loss: {train_loss:.4f}, Train Acc: {train_acc:.4f}, Val Loss: {val_loss:.4f}, Val Acc: {val_acc:.4f}")
+
+    return params, history
+
+def predict(sample, params, activation ):
+    sample = sample.reshape(1, -1)  # reshape to (1,1280)
+    probs, _ = forward(sample , params, activation)
+    class_index = np.argmax(probs ,axis=1)[0]
+    print("Predicted class:" , CLASS_NAMES[class_index])
+    return class_index
 
 
 
