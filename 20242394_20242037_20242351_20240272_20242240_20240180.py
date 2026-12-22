@@ -104,6 +104,73 @@ def feature_scaling(X_train, X_val, X_test):
     X_test_scaled = ((X_test - mean) / std).astype(np.float32)
     return X_train_scaled, X_val_scaled, X_test_scaled
 
+#person 3
+
+def _ask_int(message, minimum=1):
+    while True:
+        text = input(message).strip()
+        try:
+            value = int(text)
+        except ValueError:
+            print("Please enter a whole number.")
+            continue
+        if value < minimum:
+            print("The number must be at least", minimum)
+            continue
+        return value
+
+def get_user_config():
+    num_hidden = _ask_int("Number of hidden layers: ")
+    hidden_sizes = []
+
+    for i in range(num_hidden):
+        hidden_sizes.append(_ask_int("Neurons in hidden layer {}: ".format(i + 1)))
+
+    while True:
+        activation = input("Hidden activation (sigmoid / relu): ").strip().lower()
+        if activation in ("sigmoid", "relu"):
+            break
+        print("Please type exactly 'sigmoid' or 'relu'.")
+
+    return hidden_sizes, activation
+
+def sigmoid(Z):
+    Z = np.clip(Z, -500, 500)            #overflow prevention
+    return 1.0 / (1.0 + np.exp(-Z))
+
+def relu(Z):
+    return np.maximum(0, Z)
+
+def softmax(Z):  # score -> probability
+    Z = Z - np.max(Z, axis=1, keepdims=True)  
+    exp_Z = np.exp(Z)
+    return exp_Z / np.sum(exp_Z, axis=1, keepdims=True)
+
+def apply_activation(Z, activation):
+    if activation == "relu":
+        return relu(Z)
+    if activation == "sigmoid":
+        return sigmoid(Z)
+    raise ValueError("activation must be 'relu' or 'sigmoid'")
+
+def init_params(layer_sizes, activation, seed=0):
+    rng = np.random.RandomState(seed) #random number generator for weights and biases
+    params = {}
+    num_layers = len(layer_sizes) - 1 #no. of transitions between layers
+
+    for l in range(1, num_layers + 1):
+        n_in, n_out = layer_sizes[l - 1], layer_sizes[l]
+        is_output = (l == num_layers) 
+        if activation == "relu" and not is_output:
+            scale = np.sqrt(2.0 / n_in)          
+        else:
+            scale = np.sqrt(1.0 / n_in)          
+        params["W" + str(l)] = rng.randn(n_in, n_out) * scale
+        params["b" + str(l)] = np.zeros((1, n_out))
+
+    return params
+
+
 
 
 
