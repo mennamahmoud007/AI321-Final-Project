@@ -211,6 +211,7 @@ def backward(Y, params, cache, activation):
             W = params["W" + str(l)]
             dA_prev = dZ @ W.T
 
+
             Z_prev = cache["Z" + str(l - 1)]
             A_prev = cache["A" + str(l - 1)]
 
@@ -269,7 +270,42 @@ def predict(sample, params, activation ):
     print("Predicted class:" , CLASS_NAMES[class_index])
     return class_index
 
+# person 4 (using tensorflow)
+def build_model(input_size, hidden_sizes, activation, learning_rate=0.01, seed=0):
+    if activation not in ("relu", "sigmoid"):
+        raise ValueError("activation must be 'relu' or 'sigmoid'")
+
+    tf.keras.utils.set_random_seed(seed) #init_params
+    hidden_init = "he_normal" if activation == "relu" else "lecun_normal"
+
+    model = tf.keras.Sequential([tf.keras.Input(shape=(input_size,))]) #A=X starting from input layer
+    for size in hidden_sizes:
+        model.add(tf.keras.layers.Dense(size, activation=activation,
+                                        kernel_initializer=hidden_init)) #apply activation on hidden layers
+    model.add(tf.keras.layers.Dense(NUM_CLASSES, activation="softmax",
+                                    kernel_initializer="lecun_normal")) #apply softmax on output layer
+
+    model.compile(optimizer=tf.keras.optimizers.SGD(learning_rate=learning_rate),
+                  loss="categorical_crossentropy",
+                  metrics=["accuracy"]) #updateparameters using SGD, loss function and accuracy metric
+    return model
 
 
+def train_tf(model, X_train, Y_train_onehot, X_val, Y_val_onehot,
+             epochs=20, batch_size=64):
+    result = model.fit(X_train, Y_train_onehot,
+                       validation_data=(X_val, Y_val_onehot),
+                       epochs=epochs, batch_size=batch_size,
+                       shuffle=True, verbose=2) #fit model to train data
+    h = result.history
+   
+    return {"train_loss": h["loss"], "val_loss": h["val_loss"],
+            "train_acc": h["accuracy"], "val_acc": h["val_accuracy"]}
 
+def predict_tf(sample, model):
+    sample = np.asarray(sample, dtype=np.float32).reshape(1, -1)
+    probs = model(sample, training=False).numpy()
+    class_index = int(np.argmax(probs, axis=1)[0])
+    print("Predicted class:", CLASS_NAMES[class_index])
+    return class_index
 
