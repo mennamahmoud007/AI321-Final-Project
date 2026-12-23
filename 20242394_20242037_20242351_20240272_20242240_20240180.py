@@ -2,6 +2,7 @@ import os
 import pandas as pd
 import numpy as np
 import tensorflow as tf
+import matplotlib.pyplot as plt
 from tensorflow.keras.applications import MobileNetV2
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 
@@ -309,3 +310,195 @@ def predict_tf(sample, model):
     print("Predicted class:", CLASS_NAMES[class_index])
     return class_index
 
+#person 5
+def plot_results(history, model_name, save_path="results"):
+    train_loss = (history["train_loss"])
+    val_loss = history["val_loss"]
+
+    train_acc = (history["train_acc"])
+
+    val_acc = (history["val_acc"])
+
+    if not train_loss:
+        raise ValueError("History is empty.")
+
+    epochs = range(1, len(train_loss) + 1)
+
+    os.makedirs(save_path, exist_ok=True)
+
+    plt.figure(figsize=(9, 5))
+
+    plt.plot(epochs, train_loss, label="Training Loss")
+    plt.plot(epochs, val_loss, label="Validation Loss")
+
+    plt.title(model_name + " - Training vs Validation Loss")
+    plt.xlabel("Epochs")
+    plt.ylabel("Loss")
+
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+
+    plt.savefig(os.path.join(save_path, model_name + "_loss.png"))
+
+    plt.show()
+    plt.close()
+
+    plt.figure(figsize=(9, 5))
+
+    plt.plot(epochs, train_acc, label="Training Accuracy")
+    plt.plot(epochs, val_acc, label="Validation Accuracy")
+
+    plt.title(model_name + " - Training vs Validation Accuracy")
+    plt.xlabel("Epochs")
+    plt.ylabel("Accuracy")
+
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(save_path, model_name + "_accuracy.png")
+    )
+
+    plt.show()
+    plt.close()
+    
+def select_subset(X, y, samples_per_class=500, seed=SEED):
+
+    rng = np.random.RandomState(seed)
+
+    selected_indices = []
+
+    for class_id in range(NUM_CLASSES):
+
+        class_indices = np.where(y == class_id)[0]
+
+        chosen = rng.choice(
+            class_indices,
+            size=min(samples_per_class, len(class_indices)),
+            replace=False
+        )
+
+        selected_indices.extend(chosen)
+
+    selected_indices = np.array(selected_indices)
+    rng.shuffle(selected_indices)
+
+    X = X[selected_indices]
+    y = y[selected_indices]
+
+    return X, y
+
+    
+def main():
+
+    dataset_path = input("Enter folder path containing CSV files: ").strip().strip('"')
+
+    X, y = load_data(dataset_path)
+    inspect_data(X, y)
+
+    X, y = clean_data(X, y)
+    X, y = select_subset(X, y,samples_per_class=100)
+    X, y, Y_onehot = preprocess_data(X, y)
+
+    (X_train, y_train, Y_train,X_val, y_val, Y_val,X_test, y_test, Y_test) = split_data(X, y, Y_onehot)
+
+    dataset_summary(X_train, y_train,X_val, y_val,X_test, y_test)
+
+    print("\nExtracting Features using MobileNetV2...")
+
+    X_train_features, X_val_features, X_test_features = extract_features(X_train,X_val,X_test)
+
+    print("\nScaling Features...")
+
+    X_train_scaled, X_val_scaled, X_test_scaled = (
+        feature_scaling(
+            X_train_features,
+            X_val_features,
+            X_test_features
+        )
+    )
+
+    hidden_sizes, activation = get_user_config()
+
+    layer_sizes = (
+        [X_train_scaled.shape[1]]
+        + hidden_sizes
+        + [NUM_CLASSES]
+    )
+
+    params = init_params(layer_sizes, activation)
+
+    print("\nTraining Manual Neural Network...")
+
+    params, history = train(
+        X_train_scaled,
+        y_train,
+        Y_train,
+        X_val_scaled,
+        y_val,
+        Y_val,
+        params,
+        activation,
+        epochs=20,
+        batch_size=64,
+        learning_rate=0.01
+    )
+
+    print("\nGenerating Training Plots...")
+
+    plot_results(history, "Manual_NN")
+
+    print("\nTraining Built-in TensorFlow Neural Network...")
+
+    tf_model = build_model(
+        input_size=X_train_scaled.shape[1],
+        hidden_sizes=hidden_sizes,
+        activation=activation,
+        learning_rate=0.01
+    )
+
+    tf_history = train_tf(
+        tf_model,
+        X_train_scaled,
+        Y_train,
+        X_val_scaled,
+        Y_val,
+        epochs=20,
+        batch_size=32
+    )
+
+    plot_results(tf_history,"Built_in_NN")
+
+    print("\nAll four figures have been generated and saved!")
+
+
+    print("\nEvaluating on Test Dataset...")
+
+    test_probs, _ = forward(
+        X_test_scaled, params, activation
+    )
+
+    test_loss = compute_loss(test_probs, Y_test)
+
+    test_predictions = np.argmax(test_probs, axis=1)
+
+    test_accuracy = np.mean(
+        test_predictions == y_test
+    )
+
+    print("Test Loss:", test_loss)
+    print("Test Accuracy:", test_accuracy)
+
+    print("\nTesting One Sample...")
+
+    prediction = predict(
+        X_test_scaled[0],
+        params,
+        activation
+    )
+    print("Actual label:", CLASS_NAMES[y_test[0]])
+    print("Predicted label:", CLASS_NAMES[prediction])
+
+main()
