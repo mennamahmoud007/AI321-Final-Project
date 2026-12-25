@@ -5,7 +5,15 @@ import tensorflow as tf
 import matplotlib.pyplot as plt
 from tensorflow.keras.applications import MobileNetV2
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
-
+from sklearn.metrics import(
+accuracy_score , 
+precision_score , 
+recall_score , 
+f1_score,
+classification_report,
+confusion_matrix
+) 
+import seaborn as sns
 CLASS_NAMES = ["T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
                "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"]
 NUM_CLASSES = 10
@@ -500,5 +508,115 @@ def main():
     )
     print("Actual label:", CLASS_NAMES[y_test[0]])
     print("Predicted label:", CLASS_NAMES[prediction])
+
+    # person 6 
+
+    tf_probs = tf_model.predict(X_test_scaled, verbose=0)
+    tf_predictions = np.argmax(tf_probs, axis=1)
+    # manual model
+    manual_accuracy = accuracy_score(y_test , test_predictions)
+    manual_precision = precision_score(y_test , test_predictions , average = "weighted")
+    manual_recall = recall_score(y_test , test_predictions , average = "weighted")
+    manual_f1 = f1_score(y_test , test_predictions , average = "weighted")
+    # tensorflow
+    tf_accuracy = accuracy_score(y_test,tf_predictions)
+    tf_precision = precision_score(y_test,tf_predictions,average = "weighted")
+    tf_recall = recall_score(y_test,tf_predictions,average = "weighted")
+    tf_f1 = f1_score(y_test,tf_predictions,average = "weighted")
+    tf_test_loss = tf_model.evaluate(
+        X_test_scaled,
+        Y_test,
+        verbose=0
+    )[0]
+    print(" Manual Model:")
+    print("Precision:", manual_precision)
+    print("Recall:", manual_recall)
+    print("F1-score:", manual_f1)
+    print("Manual test loss: ", test_loss)
+
+    print(" TensorFlow Model: ")
+    print("Precision:", tf_precision)
+    print("Recall:", tf_recall)
+    print("F1-score:", tf_f1)
+    print("Tensorflow test loss: ", tf_test_loss)
+    # manual model classification report
+    print("  Manual model classification report:  ")
+    print(classification_report(
+        y_test,
+        test_predictions,
+        target_names=CLASS_NAMES
+    ))
+    print("-------------------------------------------------")
+    # Tensorflow model classification report
+    print("  Tensorflow model classification report: ")
+    print(classification_report(
+        y_test,
+        tf_predictions,
+        target_names=CLASS_NAMES
+    ))
+
+    # manual model confusion matrix
+    manual_cm = confusion_matrix(y_test , test_predictions)
+
+    # Tensorflow model confusion matrix
+    tf_cm = confusion_matrix(y_test,tf_predictions)
+
+    print(" Manual Mode Confusion Matrix :")
+    print(manual_cm)
+    print("-----------------------------------------")
+    print(" Tensorflow Mode Confusion Matrix :")
+    print(tf_cm)
+
+    # manual model heatmap
+    plt.figure(figsize=(10,8))
+    sns.heatmap(
+        manual_cm,
+        annot=True, # annotate write number in each box
+        fmt="d",   # format integer
+        cmap="Blues",
+        xticklabels=CLASS_NAMES,
+        yticklabels=CLASS_NAMES
+    )
+    plt.title("Manual Neural Netwok - Confusion Matrix")
+    plt.xlabel("Predicted Labels")
+    plt.ylabel("Actual Labels")
+    plt.tight_layout()
+    plt.show()
+        # tensorfloe model heatmap
+    plt.figure(figsize=(10,8))
+    sns.heatmap(
+        tf_cm,
+        annot=True, # annotate write number in each box
+        fmt="d",   # format integer
+        cmap="Greens",
+        xticklabels=CLASS_NAMES,
+        yticklabels=CLASS_NAMES
+    )
+    plt.title("Tanserflow Neural Netwok - Confusion Matrix")
+    plt.xlabel("Predicted Labels")
+    plt.ylabel("Actual Labels")
+    plt.tight_layout()
+    plt.show()
+
+    comparison_df = pd.DataFrame({
+        "Metric": ["Accuracy" , "Precision" , "Recall" , "F1-score" , "Test_Loss"],
+        "Manual Model" : [
+            manual_accuracy,
+            manual_precision,
+            manual_recall,
+            manual_f1,
+            test_loss
+        ],
+        "TensorFlow Model" : [
+            tf_accuracy,
+            tf_precision,
+            tf_recall,
+            tf_f1,
+            tf_test_loss
+        ]
+
+    })
+    print(" Model Comparison:")
+    print(comparison_df)
 
 main()
